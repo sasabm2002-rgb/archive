@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأرشيف</title>
+<meta name="claude:search" content="تطبيق أرشيف ملفات بالعربية. تختار الوحدة ثم السنة ثم الشهر وتضيف الملفات وتفتحها أو تحذفها. فيه صفحة إعدادات لتعديل الوحدات والسنوات والألوان وكلمة سر اختيارية.">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الأرشيف">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1d1d1b;--mut:#6b6a65;--ac:#1f6f5c;--acx:#fff;--bd:#e2ded4;--dg:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161715;--card:#222421;--tx:#f0eee8;--mut:#a09e96;--ac:#4cb89f;--acx:#10211c;--bd:#34362f;--dg:#f2766e}}
+:root[data-theme="dark"]{--bg:#161715;--card:#222421;--tx:#f0eee8;--mut:#a09e96;--ac:#4cb89f;--acx:#10211c;--bd:#34362f;--dg:#f2766e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:17px}
+main{max-width:640px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:8px 0 4px}
+h2{font-size:18px;margin:0 0 12px}
+.gear{background:none;border:0;font-size:26px;cursor:pointer;padding:6px}
+.crumb{color:var(--mut);font-size:15px;margin-bottom:14px;min-height:22px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;display:flex;align-items:center;gap:14px;cursor:pointer;width:100%;text-align:right;color:var(--tx);font:inherit}
+.card:active{transform:scale(.98)}
+.ic{font-size:34px}
+.t{font-weight:700}
+.s{color:var(--mut);font-size:14px}
+.sq{flex-direction:column;justify-content:center;text-align:center;padding:20px 8px}
+.btn{background:var(--ac);color:var(--acx);border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}
+.btn.o{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.btn.d{background:transparent;color:var(--dg);border:1px solid var(--dg);padding:8px 12px}
+.bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.file{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.fn{font-weight:700;word-break:break-word}
+.fa{display:flex;gap:8px;flex-wrap:wrap}
+.fa .btn{padding:8px 14px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+img.pv{max-width:100%;border-radius:10px;max-height:240px;object-fit:contain}
+.sec{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.in{flex:1 1 120px;min-width:0;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.in.sm{flex:0 0 56px;text-align:center}
+.lb{display:flex;flex-direction:column;gap:4px;flex:1 1 120px;font-size:15px}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.sw.on{border-color:var(--tx)}
+.btn.on{outline:3px solid var(--tx)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>📁 الأرشيف</h1><button class="gear" id="gear" aria-label="الإعدادات">⚙️</button></header>
+<div class="crumb" id="crumb"></div>
+<div id="view"></div>
+</main>
+<input type="file" id="pick" multiple hidden>
+<script>
+const MN=['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const DEF={units:[{id:'01',n:'الفتح 01',s:'الاسفنج',i:'🧽'},{id:'02',n:'الفتح 02',s:'النسيج',i:'🧵'},{id:'05',n:'الفتح 05',s:'الافرشة',i:'🛏️'}],from:2026,to:2030,fm:12,mode:'auto',ac:'',pw:''};
+let cfg;try{cfg={...DEF,...JSON.parse(localStorage.getItem('arch_cfg')||'{}')}}catch(e){cfg={...DEF}}
+const save=()=>{try{localStorage.setItem('arch_cfg',JSON.stringify(cfg))}catch(e){}};
+function theme(){const r=document.documentElement;
+ if(cfg.mode==='auto')r.removeAttribute('data-theme');else r.dataset.theme=cfg.mode;
+ if(cfg.ac){r.style.setProperty('--ac',cfg.ac);r.style.setProperty('--acx','#fff')}else{r.style.removeProperty('--ac');r.style.removeProperty('--acx')}}
+theme();
+const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arch:'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const years=()=>Array.from({length:cfg.to-cfg.from+1},(_,i)=>cfg.from+i);
+const monthsOf=y=>Array.from({length:12},(_,i)=>i+1).filter(m=>y>cfg.from||m>=cfg.fm);
+let st={u:null,y:null,m:null},db=null,memStore=[],setm=false,unlocked=!cfg.pw;
+const view=document.getElementById('view'),crumb=document.getElementById('crumb'),pick=document.getElementById('pick'),gear=document.getElementById('gear');
+const el=(t,p={},k=[])=>{const e=document.createElement(t);Object.assign(e,p);k.forEach(c=>e.append(c));return e};
+
+function openDB(){return new Promise(r=>{try{const q=indexedDB.open('archive_db',1);
+q.onupgradeneeded=()=>{const s=q.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});s.createIndex('loc','loc')};
+q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})}
+const loc=(u,y,m)=>[u,y,m].filter(x=>x!=null).join('-');
+function all(){return new Promise(r=>{if(!db)return r(memStore.slice());
+ const out=[];const q=db.transaction('files').objectStore('files').openCursor();
+ q.onsuccess=()=>{const c=q.result;if(c){out.push(c.value);c.continue()}else r(out)};q.onerror=()=>r(out)})}
+function add(rec){return new Promise(r=>{if(!db){rec.id=Date.now()+Math.random();memStore.push(rec);return r()}
+ const t=db.transaction('files','readwrite');t.objectStore('files').add(rec);t.oncomplete=()=>r();t.onerror=()=>r()})}
+function del(id){return new Promise(r=>{if(!db){memStore=memStore.filter(f=>f.id!==id);return r()}
+ const t=db.transaction('files','readwrite');t.objectStore('files').delete(id);t.oncomplete=()=>r()})}
+
+function card(icon,t,s,fn,cls=''){const b=el('button',{className:'card '+cls,onclick:fn});
+ b.innerHTML=`<span class="ic">${icon}</span><span><div class="t"></div><div class="s"></div></span>`;
+ b.querySelector('.t').textContent=t;b.querySelector('.s').textContent=s||'';return b}
+const back=fn=>el('button',{className:'btn o',textContent:'⬅ رجوع',onclick:fn});
+const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const confirmBtn=(label,fn)=>{const b=el('button',{className:'btn d',textContent:label});
+ b.onclick=()=>{if(b.dataset.s)fn();else{b.dataset.s=1;b.textContent='تأكيد؟';setTimeout(()=>{b.dataset.s='';b.textContent=label},3000)}};return b};
+
+function lock(){crumb.textContent='';view.innerHTML='';
+ const i=el('input',{type:'password',className:'in',placeholder:'كلمة السر'}),m=el('p',{className:'s'});
+ const go=async()=>{if(await hash(i.value)===cfg.pw){unlocked=true;render()}else m.textContent='كلمة السر غالطة'};
+ i.onkeydown=e=>{if(e.key==='Enter')go()};
+ view.append(el('div',{className:'empty',textContent:'🔒 الأرشيف محمي'}),el('div',{className:'row'},[i,el('button',{className:'btn',textContent:'دخول',onclick:go})]),m)}
+
+function settings(){crumb.textContent='الإعدادات';view.innerHTML='';
+ view.append(el('div',{className:'bar'},[back(()=>{setm=false;st={u:null,y:null,m:null};render()})]));
+ let s=el('section',{className:'sec'},[el('h2',{textContent:'الوحدات'})]);
+ cfg.units.forEach((u,k)=>{
+  const ic=el('input',{value:u.i,maxLength:4,className:'in sm',oninput:e=>{u.i=e.target.value;save()}});
+  const n=el('input',{value:u.n,className:'in',placeholder:'الاسم',oninput:e=>{u.n=e.target.value;save()}});
+  const sb=el('input',{value:u.s,className:'in',placeholder:'التفصيل',oninput:e=>{u.s=e.target.value;save()}});
+  s.append(el('div',{className:'row'},[ic,n,sb,confirmBtn('حذف',()=>{cfg.units.splice(k,1);save();settings()})]))});
+ s.append(el('button',{className:'btn o',textContent:'➕ إضافة وحدة',onclick:()=>{cfg.units.push({id:'u'+Date.now(),n:'وحدة جديدة',s:'',i:'📦'});save();settings()}}),
+  el('p',{className:'s',textContent:'حذف وحدة يخفيها برك، والملفات ما تتمسحش.'}));
+ view.append(s);
+ s=el('section',{className:'sec'},[el('h2',{textContent:'السنوات والأشهر'})]);
+ const num=(l,key,min,max)=>el('label',{className:'lb'},[l,el('input',{type:'number',value:cfg[key],min,max,className:'in',onchange:e=>{cfg[key]=Math.min(max,Math.max(min,parseInt(e.target.value)||cfg[key]));if(cfg.to<cfg.from)cfg.to=cfg.from;save();settings()}})]);
+ const sel=el('select',{className:'in',onchange:e=>{cfg.fm=+e.target.value;save()}});
+ MN.forEach((n,i)=>sel.append(el('option',{value:i+1,textContent:n,selected:i+1===cfg.fm})));
+ s.append(el('div',{className:'row'},[num('من سنة','from',2000,2100),num('إلى سنة','to',2000,2100)]),el('div',{className:'row'},[el('label',{className:'lb'},['أول شهر في السنة الأولى',sel])]));
+ view.append(s);
+ s=el('section',{className:'sec'},[el('h2',{textContent:'المظهر'})]);
+ const md=el('div',{className:'row'});[['auto','تلقائي'],['light','فاتح'],['dark','غامق']].forEach(([v,l])=>md.append(el('button',{className:'btn o'+(cfg.mode===v?' on':''),textContent:l,onclick:()=>{cfg.mode=v;save();theme();settings()}})));
+ const sw=el('div',{className:'row'});['','#2563eb','#7c3aed','#c2410c','#be185d','#0f766e'].forEach(c=>sw.append(el('button',{className:'sw'+(cfg.ac===c?' on':''),style:'background:'+(c||'#1f6f5c'),title:c?'':'افتراضي',onclick:()=>{cfg.ac=c;save();theme();settings()}})));
+ s.append(md,el('p',{className:'s',textContent:'لون الأزرار'}),sw);view.append(s);
+ s=el('section',{className:'sec'},[el('h2',{textContent:'كلمة السر'})]);
+ const pi=el('input',{type:'password',className:'in',placeholder:cfg.pw?'كلمة سر جديدة':'اكتب كلمة السر'}),note=el('p',{className:'s',textContent:cfg.pw?'الأرشيف محمي دابا.':'ما كاينش حماية.'});
+ const ok=el('button',{className:'btn',textContent:cfg.pw?'تغيير':'تفعيل',onclick:async()=>{if(pi.value.length<3){note.textContent='لازم 3 أحرف على الأقل';return}cfg.pw=await hash(pi.value);save();unlocked=true;settings()}});
+ const r=el('div',{className:'row'},[pi,ok]);if(cfg.pw)r.append(confirmBtn('إزالة',()=>{cfg.pw='';save();settings()}));
+ s.append(r,note,el('p',{className:'s',textContent:'تحمي فتح التطبيق في هذا الهاتف برك. إذا نسيتيها لازم تمسح بيانات المتصفح وتضيع الملفات.'}));
+ view.append(s)}
+
+async function render(){
+ gear.hidden=!unlocked;
+ if(!unlocked)return lock();
+ if(setm)return settings();
+ view.innerHTML='';
+ const U=cfg.units.find(x=>x.id===st.u);
+ crumb.textContent=[U&&U.n+' '+U.s,st.y,st.m&&MN[st.m-1]].filter(Boolean).join(' ‹ ')||'اختار الوحدة';
+ if(!st.u){const g=el('div',{className:'grid'});
+  cfg.units.forEach(u=>g.append(card(u.i,u.n,u.s,()=>{st.u=u.id;render()})));
+  if(!cfg.units.length)g.append(el('div',{className:'empty',textContent:'ما كاين حتى وحدة. زيدها من ⚙️'}));
+  view.append(g);return}
+ if(!st.y){view.append(el('div',{className:'bar'},[back(()=>{st.u=null;render()})]));
+  const g=el('div',{className:'grid g2'});years().forEach(y=>g.append(card('🗂️',y,'',()=>{st.y=y;render()},'sq')));view.append(g);return}
+ if(!st.m){view.append(el('div',{className:'bar'},[back(()=>{st.y=null;render()})]));
+  const g=el('div',{className:'grid g2'});monthsOf(st.y).forEach(m=>g.append(card('📅',String(m).padStart(2,'0')+' - '+MN[m-1],'',()=>{st.m=m;render()},'sq')));view.append(g);return}
+ view.append(el('div',{className:'bar'},[back(()=>{st.m=null;render()}),el('button',{className:'btn',textContent:'➕ إضافة ملف',onclick:()=>pick.click()})]));
+ const L=loc(st.u,st.y,st.m),files=(await all()).filter(f=>f.loc===L);
+ if(!files.length){view.append(el('div',{className:'empty',innerHTML:'ما كاين حتى ملف في هذا الشهر.<br>اضغط على «إضافة ملف».'}));return}
+ const g=el('div',{className:'grid'});
+ files.sort((a,b)=>b.date-a.date).forEach(f=>{const url=URL.createObjectURL(f.blob);
+  const d=el('div',{className:'file'},[el('div',{className:'fn',textContent:f.name}),el('div',{className:'s',textContent:size(f.size)+' • '+new Date(f.date).toLocaleDateString('ar-DZ')})]);
+  if((f.type||'').startsWith('image/'))d.prepend(el('img',{className:'pv',src:url}));
+  d.append(el('div',{className:'fa'},[el('button',{className:'btn',textContent:'فتح',onclick:()=>window.open(url,'_blank')}),confirmBtn('حذف',()=>del(f.id).then(render))]));
+  g.append(d)});
+ view.append(g)}
+
+gear.onclick=()=>{setm=!setm;render()};
+pick.onchange=async()=>{for(const f of pick.files)await add({loc:loc(st.u,st.y,st.m),name:f.name,type:f.type,size:f.size,date:Date.now(),blob:f});pick.value='';render()};
+openDB().then(render);
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
